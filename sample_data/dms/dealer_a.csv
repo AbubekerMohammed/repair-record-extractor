@@ -1,0 +1,6 @@
+RO#,VIN,OpenDate,Odometer,Concern,LaborOps,Parts,DTCs
+RO1001,1hgcv1f37la012345,12/01/2026,"48,213 mi",Customer states engine shaking at idle and check engine light on,ENG-MISFIRE;IGN-COIL,Spark plug x4|Ignition coil cyl 2,P0300 P0302
+RO1002,5YJ3E1EA0KF317402,12/02/2026,"31,904",Grinding noise from front when braking,BRK-FRONT,Front brake pads|Front rotors,
+RO1003,2T1BURHE6JCO43511,12/03/2026,"77,410",Oil change and tire rotation,LOF;ROT,Oil filter|5W-30 x5qt,
+RO1004,1HGCV1F37LA012345,12/09/2026,"41,213",Follow up: verify misfire repair,ENG-DIAG,,
+,,,,,,,

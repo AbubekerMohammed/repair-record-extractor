@@ -1,0 +1,11 @@
+dealer: dealer_a
+ro: RO1001
+tech: M. Reyes
+media: dealer_a__RO1001.m4a
+
+[00:04] ADVISOR: Customer says it shakes at idle and the check engine light is on.
+[00:31] TECH: Scanned it, pulled codes P0300 and P0302.
+[01:12] TECH: Swapped coil two with coil three, misfire followed the coil, confirmed bad coil on cylinder two.
+[02:40] TECH: Plugs are worn too, gap measured way out of spec.
+[04:05] TECH: Replaced all four plugs and the cylinder two ignition coil.
+[06:22] TECH: Cleared the codes, fifteen minute road test, no codes came back, idle is smooth.

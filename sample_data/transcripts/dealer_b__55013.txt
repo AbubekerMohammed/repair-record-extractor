@@ -1,0 +1,8 @@
+dealer: dealer_b
+ro: 55013
+tech: S. Okafor
+
+[00:05] ADVISOR: Customer reports the car stalls at stop lights.
+[01:20] TECH: Found carbon buildup on the throttle plate.
+[02:50] TECH: Cleaned the throttle body and ran an idle relearn.
+[05:30] TECH: Road test, it still stalls after about ten minutes warm, comes back intermittently.

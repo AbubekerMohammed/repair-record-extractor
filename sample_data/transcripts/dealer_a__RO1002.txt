@@ -1,0 +1,8 @@
+dealer: dealer_a
+ro: RO1002
+tech: J. Park
+media: dealer_a__RO1002.m4a
+
+[00:02] ADVISOR: Customer reports a grinding noise from the front when braking.
+[00:45] TECH: Found front pads down to the backing plate, rotors are scored.
+[03:10] TECH: Replaced front pads and rotors, torqued calipers to spec.

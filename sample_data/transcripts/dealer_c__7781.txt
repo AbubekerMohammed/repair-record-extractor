@@ -1,0 +1,9 @@
+dealer: dealer_c
+ro: 7781
+tech: D. Haile
+media: dealer_c__7781.m4a
+
+[00:06] TECH: AC blowing warm, customer concern confirmed at the vent, 68 degrees.
+[01:30] TECH: Smoke test found a leak at the low side service port o-ring.
+[03:45] TECH: Replaced the o-ring, evacuated and recharged with 1.5 pounds of 1234yf.
+[06:10] TECH: Verified vent temp 41 degrees, good to go.

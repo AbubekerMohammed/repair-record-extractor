@@ -1,0 +1,10 @@
+dealer: dealer_b
+ro: 55012
+tech: S. Okafor
+media: dealer_b__55012.m4a
+
+[00:03] ADVISOR: Customer concern is the check engine light.
+[00:40] TECH: Pulled P0420 and also a pending P0137 on the downstream sensor.
+[02:15] TECH: Tested the downstream O2 sensor, it is stuck lean, catalyst looks fine.
+[04:30] TECH: Replaced the bank one sensor two O2 sensor.
+[07:00] TECH: Road test with freeze frame conditions, verified sensor switching, no codes came back.

@@ -1,0 +1,6 @@
+dealer: dealer_c
+ro: 7799
+tech: D. Haile
+
+[00:10] TECH: Customer says the battery light is on.
+[02:00] TECH: Tested alternator output at 12.1 volts, found failed alternator.
