@@ -14,8 +14,31 @@ catches problems before a dealer or a model does.
 
 ```
 python3 -m rre.pipeline sample_data --out out
-python3 -m pytest -q        # 11 tests, stdlib only, no dependencies
+python3 -m pytest -q        # 15 tests, stdlib only (pytest just for tests)
 ```
+
+## Comparing extractors (the eval loop)
+
+```
+python3 -m rre.pipeline sample_data --out out                        # rules-v1
+python3 -m rre.pipeline sample_data --out out --extractor mock-llm   # mock-llm-v1
+python3 -m rre.compare out/rre.db --labels sample_data/eval/labels.jsonl
+```
+
+Both versions land in the same database side by side. `compare` shows fill rate,
+confidence, and accuracy against 5 human-labeled records (token F1 >= 0.7 per field),
+then lists records where the versions disagree on the fix, for human review.
+
+On the sample data the two versions have identical fill rate and confidence, but the
+mock scores lower on fix accuracy because it counts a diagnostic coil swap as part of
+the fix. That's the point: fill rate alone would have promoted the worse model.
+
+The mock is offline and deterministic, not a model. It also returns broken JSON for
+one transcript and invents a quote for another, so you can watch the guards fire in
+the pipeline output (`extractor_guards`, `extractor_guard_log`).
+
+To run a real model: `export ANTHROPIC_API_KEY=...` then `--extractor claude`
+(model set by `RRE_MODEL`, default `claude-sonnet-5-5`).
 
 ## What it catches on the sample data
 
@@ -42,7 +65,7 @@ direct revenue and warranty signals for the dealer, not just data hygiene.
   atomic publish, versioned logical keys, access tier on every object since audio
   contains customer voices. Flaky tablet retries cost nothing (`rre/media_store.py`).
 - **Pluggable extractors.** `RuleExtractor` is a deterministic baseline. `LLMExtractor`
-  uses the same interface, falls back to rules on bad output, and **drops any evidence
+  uses the same interface, validates output against a schema, falls back to rules on bad output, and **drops any evidence
   quote that isn't literally in the transcript**, so hallucinations never reach training data.
 - **Swap tests are diagnosis, not fixes.** "Swapped coil two and three, misfire followed
   the coil" is a test. Labeling it as the fix would teach a model the wrong repair.
@@ -69,8 +92,11 @@ rre/
   quality.py        order, link, and record level checks
   db.py             schema (SQLite here, written to port to Postgres) + idempotent upserts
   pipeline.py       end to end run, training export, markdown quality report
+  llm_clients.py    offline mock model + Anthropic API client
+  compare.py        side-by-side extractor eval against human labels
 sample_data/        3 dealers, 8 ROs, 6 transcripts, 4 media files, planted issues
-tests/              11 tests
+sample_data/eval/   human labels for 5 repairs
+tests/              15 tests
 ARCHITECTURE.md     how this scales from 80 to 1,000 rooftops
 ```
 

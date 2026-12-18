@@ -148,17 +148,54 @@ EXTRACTION_SCHEMA = {
 }
 
 
+def validate_extraction(out) -> list[str]:
+    """Check model output against EXTRACTION_SCHEMA. Returns a list of problems
+    (empty means valid). Stdlib only, so no jsonschema dependency."""
+    if not isinstance(out, dict):
+        return ["output is not a JSON object"]
+    errs = [f"missing key: {k}" for k in EXTRACTION_SCHEMA["required"] if k not in out]
+    for k in ("symptom", "diagnosis", "fix", "outcome"):
+        if k in out and out[k] is not None and not isinstance(out[k], str):
+            errs.append(f"{k} must be string or null")
+    if "resolved" in out and out["resolved"] is not None and not isinstance(out["resolved"], bool):
+        errs.append("resolved must be boolean or null")
+    ev = out.get("evidence", [])
+    if not isinstance(ev, list):
+        errs.append("evidence must be an array")
+    else:
+        for i, e in enumerate(ev):
+            if not isinstance(e, dict):
+                errs.append(f"evidence[{i}] is not an object")
+                continue
+            if e.get("field") not in ("symptom", "diagnosis", "fix", "outcome"):
+                errs.append(f"evidence[{i}].field invalid: {e.get('field')!r}")
+            if not isinstance(e.get("start_s"), (int, float)) or isinstance(e.get("start_s"), bool):
+                errs.append(f"evidence[{i}].start_s must be a number")
+            if not isinstance(e.get("quote"), str):
+                errs.append(f"evidence[{i}].quote must be a string")
+    return errs
+
+
 class LLMExtractor:
     """Same interface, model-backed. `complete` is any fn(prompt) -> JSON string,
-    so this stays vendor-neutral and testable with a fake. Falls back to rules
-    when the model output is invalid, and every quote must exist in the
-    transcript or it is dropped (no hallucinated evidence in training data)."""
+    so this stays vendor-neutral and testable with a fake.
+
+    Guards, each counted in self.stats so you can see them fire:
+      * invalid JSON or schema violations -> fall back to the rules result
+      * evidence quotes not found verbatim in the transcript -> dropped
+    """
 
     version = "llm-v1"
 
-    def __init__(self, complete: Callable[[str], str], fallback: Extractor | None = None):
+    def __init__(self, complete: Callable[[str], str], fallback: Extractor | None = None,
+                 version: str | None = None):
         self.complete = complete
         self.fallback = fallback or RuleExtractor()
+        if version:
+            self.version = version
+        self.stats: dict[str, int] = {"calls": 0, "fallback_bad_json": 0,
+                                      "fallback_schema": 0, "quotes_dropped": 0}
+        self.errors: list[str] = []
 
     def build_prompt(self, t: Transcript, ro: RepairOrder | None) -> str:
         lines = "\n".join(f"[{s.start_s:.0f}s] {s.speaker}: {s.text}" for s in t.segments)
@@ -166,24 +203,42 @@ class LLMExtractor:
                              "dtcs": ro.dtc_codes} if ro else {})
         return (
             "Extract the repair as JSON matching this schema. Use only facts said in the "
-            "transcript; quote evidence verbatim with its start time.\n"
+            "transcript; quote evidence verbatim with its start time in seconds. A part swapped "
+            "to test a theory is diagnosis, not fix. Return only the JSON object.\n"
             f"SCHEMA: {json.dumps(EXTRACTION_SCHEMA)}\nRO: {ro_ctx}\nTRANSCRIPT:\n{lines}"
         )
 
     def extract(self, transcript: Transcript, ro: RepairOrder | None) -> RepairRecord:
+        self.stats["calls"] += 1
         base = self.fallback.extract(transcript, ro)
+        base.extractor_version = self.version
+        key = f"{transcript.dealer_id}:{transcript.ro_number}"
         try:
             out = json.loads(self.complete(self.build_prompt(transcript, ro)))
-        except (json.JSONDecodeError, TypeError):
+        except (json.JSONDecodeError, TypeError) as e:
+            self.stats["fallback_bad_json"] += 1
+            self.errors.append(f"{key}: bad JSON ({e})")
             return base
+        problems = validate_extraction(out)
+        if problems:
+            self.stats["fallback_schema"] += 1
+            self.errors.append(f"{key}: schema: {'; '.join(problems)}")
+            return base
+
         full_text = " ".join(s.text for s in transcript.segments)
-        ev = [Evidence(e["field"], float(e["start_s"]), e["quote"])
-              for e in out.get("evidence", []) if e.get("quote") and e["quote"] in full_text]
+        ev = []
+        for e in out["evidence"]:
+            if e["quote"] and e["quote"] in full_text:
+                ev.append(Evidence(e["field"], float(e["start_s"]), e["quote"]))
+            else:
+                self.stats["quotes_dropped"] += 1
+                self.errors.append(f"{key}: dropped quote not in transcript: {e['quote']!r}")
         for f in ("symptom", "diagnosis", "fix", "outcome"):
             if out.get(f):
                 setattr(base, f, out[f])
         if out.get("resolved") is False and base.outcome and not base.outcome.startswith("UNRESOLVED"):
             base.outcome = "UNRESOLVED: " + base.outcome
         base.evidence = ev or base.evidence
-        base.extractor_version = self.version
+        filled = sum(getattr(base, f) is not None for f in ("symptom", "diagnosis", "fix", "outcome"))
+        base.confidence = round(filled / 4 if out.get("resolved") is not False else min(filled / 4, 0.5), 2)
         return base

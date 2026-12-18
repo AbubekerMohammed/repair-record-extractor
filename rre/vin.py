@@ -4,6 +4,8 @@ Dealer exports are full of typo'd VINs. A bad VIN silently breaks the join
 between a repair order and the vehicle history, so we validate on ingest.
 """
 
+from __future__ import annotations
+
 _TRANSLIT = {
     **{str(d): d for d in range(10)},
     "A": 1, "B": 2, "C": 3, "D": 4, "E": 5, "F": 6, "G": 7, "H": 8,

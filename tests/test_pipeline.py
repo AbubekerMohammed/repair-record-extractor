@@ -114,3 +114,39 @@ def test_queryable_by_dtc(out):
                            using (dealer_id, ro_number, extractor_version)
                            where d.dtc = 'P0302' and r.resolved = 1""").fetchall()
     assert len(rows) == 1 and "ignition coil" in rows[0][0]
+
+
+def test_schema_validation_rejects_bad_shapes():
+    from rre.transcript import validate_extraction
+    good = {"symptom": "x", "diagnosis": None, "fix": "y", "outcome": None, "resolved": None,
+            "evidence": [{"field": "fix", "start_s": 3, "quote": "y"}]}
+    assert validate_extraction(good) == []
+    assert "missing key: fix" in validate_extraction({k: v for k, v in good.items() if k != "fix"})
+    assert validate_extraction({**good, "resolved": "yes"})
+    assert validate_extraction({**good, "evidence": [{"field": "price", "start_s": "3", "quote": 1}]})
+
+
+def test_schema_violation_falls_back_to_rules():
+    t = parse_transcript(DATA / "transcripts" / "dealer_c__7781.txt")
+    ext = LLMExtractor(lambda p: json.dumps({"symptom": 42}), version="bad-v1")
+    rec = ext.extract(t, None)
+    assert ext.stats["fallback_schema"] == 1
+    assert rec.fix.startswith("Replaced the o-ring")  # rules result kept
+    assert rec.extractor_version == "bad-v1"
+
+
+def test_mock_llm_trips_both_guards(out):
+    from rre.pipeline import make_extractor
+    s = run(DATA, out, make_extractor("mock-llm"))
+    assert s["extractor_guards"]["fallback_bad_json"] == 1
+    assert s["extractor_guards"]["quotes_dropped"] == 1
+
+
+def test_compare_catches_what_fill_rate_misses(out):
+    from rre.compare import compare
+    from rre.pipeline import make_extractor
+    run(DATA, out)
+    run(DATA, out, make_extractor("mock-llm"))
+    r = compare(out / "rre.db", DATA / "eval" / "labels.jsonl")["versions"]
+    assert r["rules-v1"]["fill_rate"]["fix"] == r["mock-llm-v1"]["fill_rate"]["fix"]
+    assert r["rules-v1"]["accuracy"]["fix"] > r["mock-llm-v1"]["accuracy"]["fix"]

@@ -16,7 +16,19 @@ from . import db, quality
 from .dms_adapters import load_dealer_export
 from .media_store import MediaStore
 from .models import RepairOrder
-from .transcript import RuleExtractor, parse_transcript
+from .transcript import LLMExtractor, RuleExtractor, parse_transcript
+
+
+def make_extractor(name: str):
+    if name == "rules":
+        return RuleExtractor()
+    if name == "mock-llm":
+        from .llm_clients import mock_complete
+        return LLMExtractor(mock_complete, version="mock-llm-v1")
+    if name == "claude":
+        from .llm_clients import claude_complete
+        return LLMExtractor(claude_complete, version="claude-v1")
+    raise ValueError(f"unknown extractor {name!r}")
 
 
 def run(data_dir: Path, out_dir: Path, extractor=None) -> dict:
@@ -71,8 +83,12 @@ def run(data_dir: Path, out_dir: Path, extractor=None) -> dict:
         "media_objects": len(media_entries),
         "records_extracted": len(records),
         "records_exported": len(clean),
+        "extractor": extractor.version,
         "issues": dict(Counter(f"{i.severity}:{i.check}" for i in issues)),
     }
+    if hasattr(extractor, "stats"):
+        summary["extractor_guards"] = extractor.stats
+        summary["extractor_guard_log"] = extractor.errors
     (out_dir / "quality_report.md").write_text(render_report(summary, issues, records))
     return summary
 
@@ -99,8 +115,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Repair Record Extractor")
     ap.add_argument("data_dir", type=Path)
     ap.add_argument("--out", type=Path, default=Path("out"))
+    ap.add_argument("--extractor", choices=["rules", "mock-llm", "claude"], default="rules")
     args = ap.parse_args(argv)
-    summary = run(args.data_dir, args.out)
+    summary = run(args.data_dir, args.out, make_extractor(args.extractor))
     print(json.dumps(summary, indent=2))
     return 0
 
